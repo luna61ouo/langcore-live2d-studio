@@ -5,6 +5,7 @@ import App from './App';
 import PetApp from './PetApp';
 import { I18nProvider } from './i18n/translations';
 import { installFastTooltips } from './utils/fastTooltip';
+import { loadLocalAvatarPacks } from './characters/registry';
 
 const isPetMode =
   typeof window !== 'undefined' &&
@@ -18,8 +19,11 @@ if (typeof document !== 'undefined') {
   installFastTooltips(document);
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <I18nProvider>{isPetMode ? <PetApp /> : <App />}</I18nProvider>
-  </StrictMode>
-);
+// 一圖出道修改：先載入本機化身資料夾，再開始畫（網址指定的角色才找得到）
+void loadLocalAvatarPacks().finally(() => {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <I18nProvider>{isPetMode ? <PetApp /> : <App />}</I18nProvider>
+    </StrictMode>
+  );
+});

@@ -297,3 +297,31 @@ export function resolvePackCopy(pack: CharacterPack, locale: PackLocale): Charac
 export function resolvePropLabel(prop: CharacterPropSpec, locale: PackLocale): string {
   return prop.label[locale] ?? prop.label.en ?? prop.label['zh-CN'];
 }
+
+// ---- 一圖出道（OnePic Debut）修改 2026-12-14：執行時載入本機「化身資料夾」 ----
+// 電腦端程式（橋）提供 ./avatars/index.json（化身 id 清單）與 ./avatars/<id>/ 底下的檔案。
+// 每個化身資料夾的 pack.json 格式同 src/characters/<id>/pack.json；id 以資料夾名為準，assetBase 一律指向 ./avatars/<id>。
+// 沒有橋（例如線上版）時 index.json 不存在，直接略過，行為與原版相同。
+export async function loadLocalAvatarPacks(): Promise<void> {
+  try {
+    const res = await fetch('./avatars/index.json', { cache: 'no-store' });
+    if (!res.ok) return;
+    const ids: unknown = await res.json();
+    if (!Array.isArray(ids)) return;
+    const packs: CharacterPack[] = [];
+    for (const id of ids) {
+      if (typeof id !== 'string' || !/^[A-Za-z0-9._-]+$/.test(id)) continue;
+      try {
+        const r = await fetch(`./avatars/${id}/pack.json`, { cache: 'no-store' });
+        if (!r.ok) continue;
+        const raw = (await r.json()) as Record<string, unknown>;
+        packs.push(parseCharacterPack({ ...raw, id, assetBase: `./avatars/${id}` }, `avatars/${id}/pack.json`));
+      } catch (e) {
+        console.warn('[avatars] skip', id, e);
+      }
+    }
+    if (packs.length) registerRemoteCharacterPacks(packs);
+  } catch {
+    /* ignore */
+  }
+}
